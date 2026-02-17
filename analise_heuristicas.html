@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Análise Comparativa de Heurísticas</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0B0E11;
+    --surface: #13171C;
+    --surface2: #1A1F26;
+    --border: #262D37;
+    --text: #E8ECF1;
+    --text-muted: #8893A1;
+    --accent-pm: #FF6B4A;
+    --accent-pm-glow: rgba(255,107,74,0.15);
+    --accent-tabu: #4AADFF;
+    --accent-tabu-glow: rgba(74,173,255,0.15);
+    --accent-gold: #F5C842;
+    --accent-green: #3DDC84;
+    --accent-red: #FF4C6A;
+    --radius: 16px;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Subtle grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  .hero {
+    padding: 80px 40px 40px;
+    text-align: center;
+    position: relative;
+  }
+
+  .hero::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(74,173,255,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.4rem, 5vw, 3.8rem);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    background: linear-gradient(135deg, #E8ECF1 30%, #8893A1 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 16px;
+  }
+
+  .hero p {
+    color: var(--text-muted);
+    font-size: 1.05rem;
+    max-width: 560px;
+    margin: 0 auto;
+    line-height: 1.6;
+  }
+
+  .legend-bar {
+    display: flex;
+    justify-content: center;
+    gap: 32px;
+    margin-top: 32px;
+    flex-wrap: wrap;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  .legend-dot {
+    width: 12px; height: 12px;
+    border-radius: 3px;
+  }
+
+  .container {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px 80px;
+  }
+
+  /* Question Section */
+  .question-section {
+    margin-top: 56px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .question-section:nth-child(2) { animation-delay: 0.1s; }
+  .question-section:nth-child(3) { animation-delay: 0.2s; }
+  .question-section:nth-child(4) { animation-delay: 0.3s; }
+  .question-section:nth-child(5) { animation-delay: 0.4s; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .q-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px; height: 36px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+  }
+
+  .question-section h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.4rem, 3vw, 1.8rem);
+    font-weight: 700;
+    margin-bottom: 8px;
+    line-height: 1.3;
+  }
+
+  .question-section .answer-text {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    line-height: 1.6;
+    max-width: 720px;
+    margin-bottom: 24px;
+  }
+
+  .answer-text strong {
+    color: var(--text);
+  }
+
+  .answer-text .highlight-pm {
+    color: var(--accent-pm);
+    font-weight: 700;
+  }
+
+  .answer-text .highlight-tabu {
+    color: var(--accent-tabu);
+    font-weight: 700;
+  }
+
+  .answer-text .highlight-gold {
+    color: var(--accent-gold);
+    font-weight: 700;
+  }
+
+  /* Cards */
+  .card-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 24px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, border-color 0.3s;
+  }
+
+  .stat-card:hover {
+    transform: translateY(-2px);
+    border-color: #3A4350;
+  }
+
+  .stat-card .label {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    font-weight: 500;
+  }
+
+  .stat-card .value {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.2rem;
+    font-weight: 900;
+    line-height: 1.1;
+  }
+
+  .stat-card .sub {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    margin-top: 6px;
+  }
+
+  .stat-card.pm .value { color: var(--accent-pm); }
+  .stat-card.tabu .value { color: var(--accent-tabu); }
+  .stat-card.gold .value { color: var(--accent-gold); }
+  .stat-card.green .value { color: var(--accent-green); }
+  .stat-card.red .value { color: var(--accent-red); }
+
+  .stat-card .glow-pm {
+    position: absolute;
+    top: -20px; right: -20px;
+    width: 100px; height: 100px;
+    background: radial-gradient(circle, var(--accent-pm-glow) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .stat-card .glow-tabu {
+    position: absolute;
+    top: -20px; right: -20px;
+    width: 100px; height: 100px;
+    background: radial-gradient(circle, var(--accent-tabu-glow) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  /* Chart container */
+  .chart-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 24px;
+    margin-bottom: 16px;
+  }
+
+  .chart-wrap canvas {
+    max-height: 360px;
+  }
+
+  .chart-title {
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    font-weight: 500;
+    margin-bottom: 16px;
+  }
+
+  /* Table */
+  .data-table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 16px;
+  }
+
+  .data-table-wrap .chart-title {
+    padding: 20px 24px 0;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+
+  thead th {
+    text-align: left;
+    padding: 12px 16px;
+    font-weight: 600;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  tbody td {
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  tbody tr:hover {
+    background: rgba(255,255,255,0.02);
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .badge-pm { background: var(--accent-pm-glow); color: var(--accent-pm); }
+  .badge-tabu { background: var(--accent-tabu-glow); color: var(--accent-tabu); }
+  .badge-best { background: rgba(61,220,132,0.12); color: var(--accent-green); }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 56px 0 0;
+  }
+
+  /* Verdict banner */
+  .verdict {
+    background: linear-gradient(135deg, var(--surface2) 0%, var(--surface) 100%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 32px;
+    text-align: center;
+    margin-top: 24px;
+  }
+
+  .verdict h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.3rem;
+    margin-bottom: 8px;
+  }
+
+  .verdict p {
+    color: var(--text-muted);
+    font-size: 0.92rem;
+    line-height: 1.6;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  @media (max-width: 640px) {
+    .hero { padding: 48px 20px 24px; }
+    .container { padding: 0 16px 60px; }
+    .stat-card .value { font-size: 1.7rem; }
+    .card-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>Análise Comparativa<br>de Heurísticas</h1>
+  <p>Comparação entre <strong>Primeira Melhora (Monótona)</strong> e <strong>Busca Tabu</strong> com base em iterações, tempo de execução, qualidade dos resultados e parâmetros.</p>
+  <div class="legend-bar">
+    <div class="legend-item">
+      <div class="legend-dot" style="background:var(--accent-pm)"></div>
+      Primeira Melhora (Monótona)
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:var(--accent-tabu)"></div>
+      Busca Tabu
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- Q1: Iterações -->
+  <div class="question-section">
+    <div class="q-number">01</div>
+    <h2>Qual heurística demandou mais iterações?</h2>
+    <p class="answer-text">
+      A <span class="highlight-tabu">Busca Tabu</span> demanda significativamente mais iterações que a Primeira Melhora. 
+      Com uma média de <strong>1.078,4 iterações</strong> por execução contra apenas <strong>17,9</strong> da monótona, 
+      a Busca Tabu realiza cerca de <strong>60× mais iterações</strong>. Isso é esperado, pois a Busca Tabu explora 
+      o espaço de soluções de forma muito mais ampla antes de convergir.
+    </p>
+
+    <div class="card-row">
+      <div class="stat-card pm">
+        <div class="glow-pm"></div>
+        <div class="label">Primeira Melhora — Média de Iterações</div>
+        <div class="value">17,9</div>
+        <div class="sub">Mediana: 16,5 · Total: 1.075</div>
+      </div>
+      <div class="stat-card tabu">
+        <div class="glow-tabu"></div>
+        <div class="label">Busca Tabu — Média de Iterações</div>
+        <div class="value">1.078,4</div>
+        <div class="sub">Mediana: 1.007 · Total: 647.056</div>
+      </div>
+    </div>
+
+    <div class="chart-wrap">
+      <div class="chart-title">Média de iterações por instância (n, m)</div>
+      <canvas id="chart-iters"></canvas>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Q2: Tempo -->
+  <div class="question-section">
+    <div class="q-number">02</div>
+    <h2>Qual heurística demandou mais tempo?</h2>
+    <p class="answer-text">
+      A <span class="highlight-tabu">Busca Tabu</span> é mais lenta, com tempo médio de <strong>12,82s</strong> contra 
+      <strong>5,84s</strong> da Primeira Melhora — aproximadamente <strong>2,2× mais lenta</strong>. Apesar de realizar 
+      60× mais iterações, o tempo não escala na mesma proporção, indicando que cada iteração da Tabu é individualmente mais leve.
+    </p>
+
+    <div class="card-row">
+      <div class="stat-card pm">
+        <div class="glow-pm"></div>
+        <div class="label">Primeira Melhora — Tempo Médio</div>
+        <div class="value">5,84s</div>
+        <div class="sub">Total acumulado: 350,39s</div>
+      </div>
+      <div class="stat-card tabu">
+        <div class="glow-tabu"></div>
+        <div class="label">Busca Tabu — Tempo Médio</div>
+        <div class="value">12,82s</div>
+        <div class="sub">Total acumulado: 7.689,48s</div>
+      </div>
+    </div>
+
+    <div class="chart-wrap">
+      <div class="chart-title">Tempo médio (s) por instância (n, m)</div>
+      <canvas id="chart-tempo"></canvas>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Q3: Qualidade -->
+  <div class="question-section">
+    <div class="q-number">03</div>
+    <h2>Qual heurística encontrou resultados com maior qualidade?</h2>
+    <p class="answer-text">
+      A <span class="highlight-tabu">Busca Tabu</span> encontra soluções de <strong>melhor qualidade</strong> (valores mais baixos). 
+      Com média de <strong>820,0</strong> contra <strong>986,5</strong> da monótona, a Busca Tabu produz soluções 
+      <strong>~17% melhores</strong>. Em todas as instâncias testadas, a Busca Tabu obteve valores médios inferiores, 
+      confirmando sua superioridade na qualidade das soluções.
+    </p>
+
+    <div class="card-row">
+      <div class="stat-card tabu">
+        <div class="glow-tabu"></div>
+        <div class="label">Busca Tabu — Valor Médio</div>
+        <div class="value">820,0</div>
+        <div class="sub">Melhor: 131 · Pior: 2.602</div>
+      </div>
+      <div class="stat-card pm">
+        <div class="glow-pm"></div>
+        <div class="label">Primeira Melhora — Valor Médio</div>
+        <div class="value">986,5</div>
+        <div class="sub">Melhor: 170 · Pior: 3.221</div>
+      </div>
+    </div>
+
+    <div class="chart-wrap">
+      <div class="chart-title">Valor médio (↓ melhor) por instância (n, m)</div>
+      <canvas id="chart-valor"></canvas>
+    </div>
+
+    <div class="verdict">
+      <h3>Melhoria relativa da Busca Tabu por instância</h3>
+      <p>A tabela abaixo mostra a redução percentual no valor da função objetivo alcançada pela Busca Tabu em relação à Primeira Melhora.</p>
+    </div>
+
+    <div class="data-table-wrap" style="margin-top:16px">
+      <table>
+        <thead>
+          <tr>
+            <th>Instância</th>
+            <th>Monótona (média)</th>
+            <th>Busca Tabu (média)</th>
+            <th>Melhoria</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>n=31, m=10</td><td>187,9</td><td>168,9</td><td><span class="badge badge-best">-10,1%</span></td></tr>
+          <tr><td>n=89, m=20</td><td>309,0</td><td>256,1</td><td><span class="badge badge-best">-17,1%</span></td></tr>
+          <tr><td>n=100, m=10</td><td>529,4</td><td>509,7</td><td><span class="badge badge-best">-3,7%</span></td></tr>
+          <tr><td>n=353, m=50</td><td>557,0</td><td>394,1</td><td><span class="badge badge-best">-29,2%</span></td></tr>
+          <tr><td>n=400, m=20</td><td>1.229,8</td><td>1.037,6</td><td><span class="badge badge-best">-15,6%</span></td></tr>
+          <tr><td>n=2500, m=50</td><td>3.105,6</td><td>2.553,5</td><td><span class="badge badge-best">-17,8%</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Q4: Parâmetros qualidade -->
+  <div class="question-section">
+    <div class="q-number">04</div>
+    <h2>Quais parâmetros garantem maior qualidade dos resultados?</h2>
+    <p class="answer-text">
+      Na Busca Tabu, o parâmetro <span class="highlight-gold">R (lista tabu com tamanho relativo)</span> obteve o melhor 
+      valor médio (<strong>810,8</strong>), seguido pelos parâmetros numéricos em ordem crescente. 
+      Parâmetros maiores (0.07–0.09) tendem a produzir resultados ligeiramente melhores que parâmetros menores (0.01–0.03), 
+      indicando que uma lista tabu mais restritiva favorece a exploração do espaço de soluções.
+    </p>
+
+    <div class="chart-wrap">
+      <div class="chart-title">Valor médio por parâmetro da Busca Tabu (↓ melhor)</div>
+      <canvas id="chart-param-valor"></canvas>
+    </div>
+
+    <div class="data-table-wrap">
+      <div class="chart-title">Ranking de parâmetros por qualidade</div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Parâmetro</th>
+            <th>Valor Médio</th>
+            <th>Iter. Média</th>
+            <th>Tempo Médio</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>1</td><td><span class="badge badge-best">R</span></td><td><strong>810,8</strong></td><td>1.626,2</td><td>14,81s</td></tr>
+          <tr><td>2</td><td><span class="badge badge-tabu">0.09</span></td><td>818,9</td><td>1.022,3</td><td>12,96s</td></tr>
+          <tr><td>3</td><td><span class="badge badge-tabu">0.08</span></td><td>819,6</td><td>1.020,5</td><td>12,51s</td></tr>
+          <tr><td>4</td><td><span class="badge badge-tabu">0.07</span></td><td>819,8</td><td>1.022,2</td><td>12,49s</td></tr>
+          <tr><td>5</td><td><span class="badge badge-tabu">0.06</span></td><td>819,9</td><td>1.030,1</td><td>12,97s</td></tr>
+          <tr><td>6</td><td><span class="badge badge-tabu">0.05</span></td><td>820,8</td><td>1.015,7</td><td>12,57s</td></tr>
+          <tr><td>7</td><td><span class="badge badge-tabu">0.04</span></td><td>821,6</td><td>1.014,4</td><td>12,49s</td></tr>
+          <tr><td>8</td><td><span class="badge badge-tabu">0.03</span></td><td>821,9</td><td>1.015,8</td><td>12,76s</td></tr>
+          <tr><td>9</td><td><span class="badge badge-tabu">0.02</span></td><td>822,9</td><td>1.011,9</td><td>12,46s</td></tr>
+          <tr><td>10</td><td><span class="badge badge-tabu">0.01</span></td><td>823,6</td><td>1.005,2</td><td>12,14s</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Q5: Parâmetros rápidos -->
+  <div class="question-section">
+    <div class="q-number">05</div>
+    <h2>Quais os parâmetros mais rápidos?</h2>
+    <p class="answer-text">
+      A <span class="highlight-pm">Primeira Melhora (Monótona)</span> é de longe a mais rápida por não possuir parâmetros configuráveis. 
+      Dentre os parâmetros da Busca Tabu, o parâmetro <span class="highlight-gold">0.01</span> é o mais rápido 
+      (<strong>12,14s</strong>), enquanto o parâmetro <span class="highlight-tabu">R</span>, embora produza melhores resultados, 
+      é o mais lento (<strong>14,81s</strong>) — um trade-off claro entre qualidade e velocidade.
+    </p>
+
+    <div class="chart-wrap">
+      <div class="chart-title">Tempo médio (s) por parâmetro da Busca Tabu</div>
+      <canvas id="chart-param-tempo"></canvas>
+    </div>
+
+    <div class="card-row">
+      <div class="stat-card green">
+        <div class="label">Parâmetro mais rápido (Tabu)</div>
+        <div class="value">0.01</div>
+        <div class="sub">Tempo médio: 12,14s · Valor médio: 823,6</div>
+      </div>
+      <div class="stat-card red">
+        <div class="label">Parâmetro mais lento (Tabu)</div>
+        <div class="value">R</div>
+        <div class="sub">Tempo médio: 14,81s · Valor médio: 810,8</div>
+      </div>
+      <div class="stat-card gold">
+        <div class="label">Melhor custo-benefício</div>
+        <div class="value">0.08</div>
+        <div class="sub">Tempo: 12,51s · Valor: 819,6 — rápido com boa qualidade</div>
+      </div>
+    </div>
+
+    <div class="verdict">
+      <h3>Conclusão Geral</h3>
+      <p>
+        A Busca Tabu supera a Primeira Melhora em qualidade de solução (~17% melhor), 
+        ao custo de mais iterações (60×) e mais tempo (2,2×). O parâmetro <strong>R</strong> oferece a melhor qualidade, 
+        enquanto <strong>0.01</strong> é o mais rápido. Para equilíbrio entre velocidade e qualidade, 
+        os parâmetros <strong>0.07–0.09</strong> são recomendados.
+      </p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  Chart.defaults.color = '#8893A1';
+  Chart.defaults.borderColor = '#262D37';
+  Chart.defaults.font.family = "'DM Sans', sans-serif";
+
+  const instances = ['n=31\nm=10', 'n=89\nm=20', 'n=100\nm=10', 'n=353\nm=50', 'n=400\nm=20', 'n=2500\nm=50'];
+  const pmColor = '#FF6B4A';
+  const tabuColor = '#4AADFF';
+  const goldColor = '#F5C842';
+  const greenColor = '#3DDC84';
+
+  const barOpts = (yLabel) => ({
+    responsive: true,
+    maintainAspectRatio: true,
+    aspectRatio: 2.2,
+    plugins: {
+      legend: { display: true, position: 'top', labels: { usePointStyle: true, pointStyle: 'rectRounded', padding: 16, font: { size: 12 } } },
+      tooltip: { backgroundColor: '#1A1F26', titleColor: '#E8ECF1', bodyColor: '#E8ECF1', borderColor: '#262D37', borderWidth: 1, cornerRadius: 8, padding: 12 }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+      y: { title: { display: true, text: yLabel, color: '#8893A1', font: { size: 11 } }, grid: { color: '#1E242B' }, ticks: { font: { size: 11 } } }
+    }
+  });
+
+  // Chart 1: Iterações
+  new Chart(document.getElementById('chart-iters'), {
+    type: 'bar',
+    data: {
+      labels: instances,
+      datasets: [
+        { label: 'Primeira Melhora', data: [12.5, 17.1, 17.0, 14.7, 23.1, 23.1], backgroundColor: pmColor + '99', borderColor: pmColor, borderWidth: 1, borderRadius: 6 },
+        { label: 'Busca Tabu', data: [1052.5, 1075.1, 1030.0, 1145.5, 1127.2, 1040.2], backgroundColor: tabuColor + '99', borderColor: tabuColor, borderWidth: 1, borderRadius: 6 }
+      ]
+    },
+    options: barOpts('Iterações (média)')
+  });
+
+  // Chart 2: Tempo
+  new Chart(document.getElementById('chart-tempo'), {
+    type: 'bar',
+    data: {
+      labels: instances,
+      datasets: [
+        { label: 'Primeira Melhora', data: [0.0017, 0.0215, 0.0101, 0.794, 0.3393, 33.8724], backgroundColor: pmColor + '99', borderColor: pmColor, borderWidth: 1, borderRadius: 6 },
+        { label: 'Busca Tabu', data: [0.0787, 0.5957, 0.2526, 9.82, 2.7489, 63.3989], backgroundColor: tabuColor + '99', borderColor: tabuColor, borderWidth: 1, borderRadius: 6 }
+      ]
+    },
+    options: barOpts('Tempo (s)')
+  });
+
+  // Chart 3: Valor
+  new Chart(document.getElementById('chart-valor'), {
+    type: 'bar',
+    data: {
+      labels: instances,
+      datasets: [
+        { label: 'Primeira Melhora', data: [187.9, 309.0, 529.4, 557.0, 1229.8, 3105.6], backgroundColor: pmColor + '99', borderColor: pmColor, borderWidth: 1, borderRadius: 6 },
+        { label: 'Busca Tabu', data: [168.9, 256.1, 509.7, 394.1, 1037.6, 2553.5], backgroundColor: tabuColor + '99', borderColor: tabuColor, borderWidth: 1, borderRadius: 6 }
+      ]
+    },
+    options: barOpts('Valor objetivo (↓ melhor)')
+  });
+
+  // Chart 4: Params - Valor
+  const params = ['0.01','0.02','0.03','0.04','0.05','0.06','0.07','0.08','0.09','R'];
+  const paramValores = [823.6, 822.9, 821.9, 821.6, 820.8, 819.9, 819.8, 819.6, 818.9, 810.8];
+  const paramColors = params.map((p, i) => p === 'R' ? greenColor + 'CC' : tabuColor + '80');
+  const paramBorders = params.map((p) => p === 'R' ? greenColor : tabuColor);
+
+  new Chart(document.getElementById('chart-param-valor'), {
+    type: 'bar',
+    data: {
+      labels: params,
+      datasets: [{
+        label: 'Valor médio',
+        data: paramValores,
+        backgroundColor: paramColors,
+        borderColor: paramBorders,
+        borderWidth: 1,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      ...barOpts('Valor objetivo (↓ melhor)'),
+      scales: {
+        ...barOpts('Valor objetivo (↓ melhor)').scales,
+        y: {
+          ...barOpts('Valor objetivo (↓ melhor)').scales.y,
+          min: 805,
+          max: 828
+        }
+      }
+    }
+  });
+
+  // Chart 5: Params - Tempo
+  const paramTempos = [12.14, 12.46, 12.76, 12.49, 12.57, 12.97, 12.49, 12.51, 12.96, 14.81];
+  const tempoColors = params.map(p => p === 'R' ? '#FF4C6A99' : tabuColor + '80');
+  const tempoBorders = params.map(p => p === 'R' ? '#FF4C6A' : tabuColor);
+
+  new Chart(document.getElementById('chart-param-tempo'), {
+    type: 'bar',
+    data: {
+      labels: params,
+      datasets: [{
+        label: 'Tempo médio (s)',
+        data: paramTempos,
+        backgroundColor: tempoColors,
+        borderColor: tempoBorders,
+        borderWidth: 1,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      ...barOpts('Tempo (s)'),
+      scales: {
+        ...barOpts('Tempo (s)').scales,
+        y: {
+          ...barOpts('Tempo (s)').scales.y,
+          min: 11.5,
+          max: 15.5
+        }
+      }
+    }
+  });
+</script>
+
+</body>
+</html>
